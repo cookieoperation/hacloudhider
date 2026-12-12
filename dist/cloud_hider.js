@@ -16,9 +16,8 @@
   }
 
   function hideCloudElement() {
-    // 1. Search for the link or text element inside shadow roots
     const candidates = queryAllShadow(
-      'a[href="/config/cloud"], ha-list-nav, ha-list-item-base, ha-list-item-button, ha-md-list-item, ha-list-item, [role="listitem"], [role="button"]',
+      'a[href="/config/cloud"], ha-list-item-button, ha-list-nav, ha-list-item-base, ha-md-list-item, ha-list-item',
       document.body
     );
 
@@ -33,36 +32,38 @@
         text.includes("Home Assistant Cloud");
 
       if (isCloud) {
-        // Walk up through shadow boundaries if needed to find the full row container
-        let row = item.closest(
-          'a[href="/config/cloud"], ha-list-nav, ha-list-item-base, ha-md-list-item, ha-list-item, [role="listitem"], li'
-        );
+        // Walk up through parents & shadow hosts until we find the full row container
+        // (the container that includes the leading icon, without swallowing the whole card)
+        let target = item;
+        let current = item;
 
-        // If the matched element is inside a shadow root (e.g. a button inside ha-list-nav),
-        // grab the custom element host so its leading icon slot is also hidden
-        if (!row) {
-          const rootNode = item.getRootNode();
-          if (rootNode instanceof ShadowRoot && rootNode.host) {
-            row = rootNode.host;
-          } else {
-            row = item;
+        for (let i = 0; i < 6; i++) {
+          const parent =
+            current.parentElement ||
+            (current.getRootNode() instanceof ShadowRoot
+              ? current.getRootNode().host
+              : null);
+
+          if (!parent || parent === document.body) break;
+
+          // Stop if parent is the card or full list containing other settings items
+          const parentText = parent.textContent || "";
+          if (
+            parentText.includes("Devices & services") ||
+            parent.tagName === "HA-CARD" ||
+            parent.tagName === "HA-NAVIGATION-LIST"
+          ) {
+            break;
           }
+
+          target = parent;
+          current = parent;
         }
 
-        // Also check if row itself sits inside an outer list-item host
-        const outerRoot = row.getRootNode();
-        if (
-          outerRoot instanceof ShadowRoot &&
-          outerRoot.host &&
-          outerRoot.host.tagName.startsWith("HA-LIST")
-        ) {
-          row = outerRoot.host;
-        }
-
-        if (row && row.style.display !== "none") {
-          row.style.setProperty("display", "none", "important");
+        if (target && target.style.display !== "none") {
+          target.style.setProperty("display", "none", "important");
           const took = Date.now() - now;
-          console.log(`HA Link/Cloud row hidden! (took ${took} ms)`, row);
+          console.log(`HA Link/Cloud hidden! (took ${took} ms)`, target);
           return true;
         }
       }
@@ -118,3 +119,4 @@
     subtree: true,
   });
 })();
+
