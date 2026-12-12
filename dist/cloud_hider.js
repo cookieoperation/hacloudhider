@@ -27,7 +27,7 @@
         for (let item of items) {
           if (
             item.textContent &&
-            item.textContent.includes("Home Assistant Cloud")
+            item.textContent.includes("Home Assistant Link")
           ) {
             return item;
           }
