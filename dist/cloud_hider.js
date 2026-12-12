@@ -16,34 +16,53 @@
   }
 
   function hideCloudElement() {
-    // Match current 2026.12+ list components, links, and legacy elements
-    const selectors = [
-      'a[href="/config/cloud"]',
-      "ha-list-nav",
-      "ha-list-item-base",
-      "ha-list-item-button",
-      "ha-md-list-item",
-      "ha-list-item",
-    ].join(", ");
+    // 1. Search for the link or text element inside shadow roots
+    const candidates = queryAllShadow(
+      'a[href="/config/cloud"], ha-list-nav, ha-list-item-base, ha-list-item-button, ha-md-list-item, ha-list-item, [role="listitem"], [role="button"]',
+      document.body
+    );
 
-    const items = queryAllShadow(selectors, document.body);
-
-    for (const item of items) {
-      const isCloudHref = item.getAttribute("href") === "/config/cloud";
+    for (const item of candidates) {
+      const href = item.getAttribute("href") || "";
       const text = item.textContent || "";
-      const isCloudText =
+
+      const isCloud =
+        href === "/config/cloud" ||
+        href.endsWith("/config/cloud") ||
         text.includes("Home Assistant Link") ||
         text.includes("Home Assistant Cloud");
 
-      if (isCloudHref || isCloudText) {
-        // Hide the row container if the <a> tag is wrapped inside a list item
-        const target =
-          item.closest("ha-list-nav, ha-list-item-base, li") || item;
+      if (isCloud) {
+        // Walk up through shadow boundaries if needed to find the full row container
+        let row = item.closest(
+          'a[href="/config/cloud"], ha-list-nav, ha-list-item-base, ha-md-list-item, ha-list-item, [role="listitem"], li'
+        );
 
-        if (target && target.style.display !== "none") {
-          target.style.display = "none";
+        // If the matched element is inside a shadow root (e.g. a button inside ha-list-nav),
+        // grab the custom element host so its leading icon slot is also hidden
+        if (!row) {
+          const rootNode = item.getRootNode();
+          if (rootNode instanceof ShadowRoot && rootNode.host) {
+            row = rootNode.host;
+          } else {
+            row = item;
+          }
+        }
+
+        // Also check if row itself sits inside an outer list-item host
+        const outerRoot = row.getRootNode();
+        if (
+          outerRoot instanceof ShadowRoot &&
+          outerRoot.host &&
+          outerRoot.host.tagName.startsWith("HA-LIST")
+        ) {
+          row = outerRoot.host;
+        }
+
+        if (row && row.style.display !== "none") {
+          row.style.setProperty("display", "none", "important");
           const took = Date.now() - now;
-          console.log(`HA Link/Cloud hidden! (took ${took} ms)`);
+          console.log(`HA Link/Cloud row hidden! (took ${took} ms)`, row);
           return true;
         }
       }
