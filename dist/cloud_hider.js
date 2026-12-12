@@ -15,13 +15,38 @@
     return elements;
   }
 
+  // Helper that walks up BOTH regular DOM parents AND ShadowRoot hosts
+  function findRowContainer(el) {
+    let curr = el;
+    while (curr && curr !== document.body) {
+      const tag = curr.tagName;
+      if (
+        tag === "HA-LIST-ITEM" ||
+        tag === "HA-MD-LIST-ITEM" ||
+        tag === "HA-LIST-ITEM-BASE" ||
+        tag === "LI"
+      ) {
+        return curr;
+      }
+
+      if (curr.parentElement) {
+        curr = curr.parentElement;
+      } else {
+        const root = curr.getRootNode();
+        curr = root instanceof ShadowRoot ? root.host : null;
+      }
+    }
+    return null;
+  }
+
   function hideCloudElement() {
-    const candidates = queryAllShadow(
-      'a[href="/config/cloud"], ha-list-item-button, ha-list-nav, ha-list-item-base, ha-md-list-item, ha-list-item',
+    // Match either the outer list item by text OR the inner link by href
+    const items = queryAllShadow(
+      'ha-list-item, ha-md-list-item, ha-list-item-base, a[href="/config/cloud"]',
       document.body
     );
 
-    for (const item of candidates) {
+    for (const item of items) {
       const href = item.getAttribute("href") || "";
       const text = item.textContent || "";
 
@@ -32,42 +57,12 @@
         text.includes("Home Assistant Cloud");
 
       if (isCloud) {
-        let hidSomething = false;
+        const row = findRowContainer(item) || item;
 
-        // 1. Hide the main text/button element
-        if (item.style.display !== "none") {
-          item.style.setProperty("display", "none", "important");
-          hidSomething = true;
-        }
-
-        // 2. Check if its previous sibling is the standalone icon wrapper (flat list layout)
-        const prev = item.previousElementSibling;
-        if (
-          prev &&
-          !prev.textContent.trim() &&
-          prev.style.display !== "none"
-        ) {
-          prev.style.setProperty("display", "none", "important");
-          hidSomething = true;
-        }
-
-        // 3. Also check if there is a dedicated row wrapper around just this item + icon
-        const parent = item.parentElement;
-        if (
-          parent &&
-          parent !== document.body &&
-          parent.tagName !== "HA-CARD" &&
-          parent.tagName !== "HA-NAVIGATION-LIST" &&
-          !(parent.textContent || "").includes("Devices & services") &&
-          parent.style.display !== "none"
-        ) {
-          parent.style.setProperty("display", "none", "important");
-          hidSomething = true;
-        }
-
-        if (hidSomething) {
+        if (row && row.style.display !== "none") {
+          row.style.setProperty("display", "none", "important");
           const took = Date.now() - now;
-          console.log(`HA Link/Cloud + icon hidden! (took ${took} ms)`);
+          console.log(`HA Link/Cloud full row hidden! (took ${took} ms)`, row);
           return true;
         }
       }
@@ -123,4 +118,3 @@
     subtree: true,
   });
 })();
-
