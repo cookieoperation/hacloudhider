@@ -32,38 +32,42 @@
         text.includes("Home Assistant Cloud");
 
       if (isCloud) {
-        // Walk up through parents & shadow hosts until we find the full row container
-        // (the container that includes the leading icon, without swallowing the whole card)
-        let target = item;
-        let current = item;
+        let hidSomething = false;
 
-        for (let i = 0; i < 6; i++) {
-          const parent =
-            current.parentElement ||
-            (current.getRootNode() instanceof ShadowRoot
-              ? current.getRootNode().host
-              : null);
-
-          if (!parent || parent === document.body) break;
-
-          // Stop if parent is the card or full list containing other settings items
-          const parentText = parent.textContent || "";
-          if (
-            parentText.includes("Devices & services") ||
-            parent.tagName === "HA-CARD" ||
-            parent.tagName === "HA-NAVIGATION-LIST"
-          ) {
-            break;
-          }
-
-          target = parent;
-          current = parent;
+        // 1. Hide the main text/button element
+        if (item.style.display !== "none") {
+          item.style.setProperty("display", "none", "important");
+          hidSomething = true;
         }
 
-        if (target && target.style.display !== "none") {
-          target.style.setProperty("display", "none", "important");
+        // 2. Check if its previous sibling is the standalone icon wrapper (flat list layout)
+        const prev = item.previousElementSibling;
+        if (
+          prev &&
+          !prev.textContent.trim() &&
+          prev.style.display !== "none"
+        ) {
+          prev.style.setProperty("display", "none", "important");
+          hidSomething = true;
+        }
+
+        // 3. Also check if there is a dedicated row wrapper around just this item + icon
+        const parent = item.parentElement;
+        if (
+          parent &&
+          parent !== document.body &&
+          parent.tagName !== "HA-CARD" &&
+          parent.tagName !== "HA-NAVIGATION-LIST" &&
+          !(parent.textContent || "").includes("Devices & services") &&
+          parent.style.display !== "none"
+        ) {
+          parent.style.setProperty("display", "none", "important");
+          hidSomething = true;
+        }
+
+        if (hidSomething) {
           const took = Date.now() - now;
-          console.log(`HA Link/Cloud hidden! (took ${took} ms)`, target);
+          console.log(`HA Link/Cloud + icon hidden! (took ${took} ms)`);
           return true;
         }
       }
